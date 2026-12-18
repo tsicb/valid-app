@@ -5,7 +5,7 @@
 ## 検証範囲と状態
 
 - **自動QA**：実在しない応募者だけのCSV（`tests/fixtures/append-smoke/`）を使用し、実際のPages CSV正規化→HMAC→限定更新GAS純粋統合・DataStore計画→`analysis-core.js` のViewerレコード生成を検証。
-- **Google実環境QA**：**未実施**。本ドキュメントは、隔離GASとテスト用Sheetを使って動作確認するための手順であり、実環境での成功を示すものではない。
+- **Google実環境QA**：A/Bの保存結果を確認済み。集計表示の改修後は再検証が必要。本ドキュメントは、隔離GASとテスト用Sheetを使って動作確認するための手順であり、本番の検証は含まない。
 - 本番 `main`、本番Web App、Script Properties、本番企業Sheet、既存REQ/READY・DataStoreを変更・削除しない。
 - 以前の共用TEST GASには独自QAスクリプトがある。今回の専用同期は**新規の空のスタンドアロンTEST GASプロジェクト以外を拒否**する。既存TEST GASにSYNCしない。
 - 同期ワークフローは `clasp push` まで。Web Appの新規デプロイ・Script Properties設定はテストプロジェクト側で個別に行う。
@@ -76,13 +76,15 @@ B2のCSVは同じ人の「別求人の応募」が先にあり、元の保存応
 
 ## 5. 判定記録
 
+2026-12-19 JST：A1〜A5、B1〜B3の保存結果を確認。B2は保存判定順序の修正後に再確認。08＋07のB2/B3では取込時の通常突合0件と保存後の突合済み1件を区別する。今回の表示変更後、別の新規TESTプロジェクトでB1から実施し、B2では対応状況更新1件・求人情報補完1件、B3では各0件、いずれも保存後1件中1件突合済みを画面と93_処理情報で確認する。
+
 | 項目 | 状態 |
 |---|---|
 | Nodeによる架空CSV A/B→限定統合→Viewer検証 | GitHub ActionsのCIで検証（履歴を参照） |
 | GAS構文・SHA-256・既存回帰試験 | GitHub ActionsのCIで検証（履歴を参照） |
-| 本物の隔離GAS Web App /exec経由 | **未実施** |
-| 隔離TEST Sheetへの実書込み | **未実施** |
-| READY再送、DataStore CAS、運用ログ、Viewerブラウザの実確認 | **未実施** |
+| 本物の隔離GAS Web App /exec経由 | A/B 保存確認済み（表示改修前） |
+| 隔離TEST Sheetへの実書込み | A/B 保存確認済み（表示改修前） |
+| READY再送、DataStore CAS、運用ログ、Viewerブラウザの実確認 | 未確認の項目あり |
 | 本番ソース、設定、既存データ | **変更なし** |
 
 QA途中で不整合があれば、PRはdraftのまま固定し、運用中の本番環境で再試行せず、テスト専用の実行履歴とデータを検証する。

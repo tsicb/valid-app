@@ -5830,12 +5830,40 @@ function updateSheetsOperationUi() {
     }
 }
 
-function refreshSheetsCreateSummary() {
+function vaaUpdateResultText(stats) {
+    const count = n => Number(n).toLocaleString();
+    if (stats.strategy === "REPLACE") {
+        return "全件入れ替え後の応募 " + count(stats.finalApplications) + "件";
+    }
+    const items = ["今回の新規追加 " + count(stats.addedApplications) + "件"];
+    if (Number.isInteger(stats.statusUpdatedApplications)) {
+        items.push("対応状況更新 " + count(stats.statusUpdatedApplications) + "件");
+    }
+    if (Number.isInteger(stats.applicationsNewlyMatchedToJobCsv)) {
+        items.push("求人情報補完 " + count(stats.applicationsNewlyMatchedToJobCsv) + "件");
+    }
+    items.push("更新後の応募 " + count(stats.finalApplications) + "件");
+    return items.join(" ／ ");
+}
+
+function refreshSheetsCreateSummary(stats = null) {
     const el = document.getElementById("sheetsCreateSummary");
     if (!el) return;
 
     const appCount = globalFinalData.length;
     const jobFileCount = globalInputFileInfo.filter(info => info.type === "求人CSV").length;
+    if (stats?.strategy === "APPEND") {
+        const details = [];
+        if (Number.isInteger(stats.finalMatchedApplications)) {
+            details.push("保存後の求人突合済み " + stats.finalMatchedApplications.toLocaleString() +
+                "件（全" + Number(stats.finalApplications).toLocaleString() + "件中）");
+        }
+        details.push("既存と重複して追加しなかった応募 " +
+            Number(stats.skippedAsExisting || 0).toLocaleString() + "件");
+        details.push("今回の求人CSV " + jobFileCount + "ファイル");
+        el.textContent = details.join(" ／ ");
+        return;
+    }
     const joinCount = globalJoinCount;
     const joinRate = appCount > 0 ? (joinCount / appCount) * 100 : 0;
 
@@ -13481,14 +13509,13 @@ msgEl.innerHTML = `
                 published
             );
 
+            refreshSheetsCreateSummary(published.updateStats);
             msgEl.innerHTML = `
                 <div class="flex flex-col items-center">
                     <span class="text-lg font-extrabold">分析レポートへの反映が完了しました</span>
                     <span class="mt-1 text-sm text-slate-600">
                         ${published.updateStats
-                            ? ("今回の新規追加 " + Number(published.updateStats.addedApplications || 0).toLocaleString() +
-                                "件 ／ 更新後の応募 " + Number(published.updateStats.finalApplications || 0).toLocaleString() + "件" +
-                                " ／ 既存と重複して追加しなかった応募 " + Number(published.updateStats.skippedAsExisting || 0).toLocaleString() + "件")
+                            ? vaaUpdateResultText(published.updateStats)
                             : (globalFinalData.length.toLocaleString() + "応募を処理しました。")}
                     </span>
                     ${Number(published.updateStats?.aggregateDecreaseGroups || 0) > 0
