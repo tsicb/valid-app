@@ -208,3 +208,26 @@ test("job-not-found warning remains for truly unmatched CSV, but not a real disc
   assert.match(html,/globalLimitedAppendPotentialJobMatchCount\.toLocaleString\(\)/);
   assert.match(html,/globalLimitedAppendPotentialJobMatchCount = 0;/);
 });
+
+test("UPDATE checks actual discarded-row matches after identity assignment before viewer handoff",async()=>{
+  async function preflight(options, acknowledged=false) {
+    const ctx=context(options);
+    Object.assign(ctx,{
+      performance, SHEETS_API_URL:"test", globalSheetsCreateInFlight:false,
+      getStoredSheetsAccessKey:()=>"test", document:{getElementById:()=>null},
+      normalizeString:()=>"test", extractSpreadsheetIdFromUrl:()=>"test",
+      globalInputFileInfo:[{type:"求人CSV"}], hideSheetsCreateSuccess:()=>{},
+      globalPendingSheetsRequestId:"test", globalIdentityStats:null
+    });
+    vm.runInContext(
+      cut("function vaaHasEffectiveJobCsvMatchForUpdate(", "async function vaaApplyApplicationIdentities(")+
+      cut("async function createGoogleSpreadsheet(", "fastViewerHandoffActive =\n")+
+      "return true; } finally {} }",ctx);
+    return ctx.createGoogleSpreadsheet({viewerTab:{},unmatchedJobAcknowledged:acknowledged});
+  }
+  assert.equal(await preflight({}),true);
+  for(const options of [{globalJobSnapshot:[]},{enabled:false},{strategy:"REPLACE"}]){
+    await assert.rejects(preflight(options),/求人突合が0件/);
+    assert.equal(await preflight(options,true),true);
+  }
+});
