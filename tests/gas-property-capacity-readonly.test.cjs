@@ -27,7 +27,12 @@ function contextFor(properties) {
         Utilities: {newBlob:value=>({getBytes:()=>Buffer.from(String(value), "utf8")})},
         PropertiesService: {getScriptProperties:()=>store},
         API_CONFIG: {REQUEST_PROPERTY_PREFIX:"REQ_"},
-        Date, console: {log:s=>logs.push(String(s))}
+        // Keep GAS entry points on the same clock as the request fixtures.
+        Date: class extends Date {
+            constructor(...args) { super(...(args.length ? args : [NOW])); }
+            static now() { return NOW; }
+        },
+        console: {log:s=>logs.push(String(s))}
     });
     vm.runInContext(source, ctx);
     return {ctx, logs, reads:()=>reads};
