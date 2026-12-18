@@ -8507,30 +8507,14 @@ async function createGoogleSpreadsheet({
             )
             .length;
 
-    if (
-        jobFileCount > 0 &&
-        !vaaHasEffectiveJobCsvMatchForUpdate()
-    ) {
-        if (targetSpreadsheetId) {
-            // UPDATE users have already reviewed this warning in the
-            // confirmation modal BEFORE their viewer tab was opened.
-            // Refuse to save if the calling flow did not acknowledge it.
-            if (!unmatchedJobAcknowledged) {
-                throw new Error(
-                    "求人突合が0件のため、更新前に確認が必要です。"
-                );
-            }
-        } else {
-            // Preserve existing CREATE behavior for now; UPDATE is covered
-            // by the consolidated modal above.
-            const proceed = window.confirm(
-                "求人CSVは読み込まれていますが、応募データとの求人突合が0件です。\n\n" +
-                "求人CSVは使わず、応募CSV内の求人情報を利用できる範囲で分析レポートへ反映しますか？"
-            );
-            if (!proceed) {
-                try { suppliedViewerTab?.close(); } catch (_) {}
-                return null;
-            }
+    if (!targetSpreadsheetId && jobFileCount > 0 && globalJoinCount === 0) {
+        const proceed = window.confirm(
+            "求人CSVは読み込まれていますが、応募データとの求人突合が0件です。\n\n" +
+            "求人CSVは使わず、応募CSV内の求人情報を利用できる範囲で分析レポートへ反映しますか？"
+        );
+        if (!proceed) {
+            try { suppliedViewerTab?.close(); } catch (_) {}
+            return null;
         }
     }
 
@@ -8574,6 +8558,14 @@ async function createGoogleSpreadsheet({
         // Fingerprinting must precede preview/image scanning/payload creation.
         // It may fail safely without committing anything.
         globalIdentityStats = await vaaApplyApplicationIdentities(accessKey);
+
+        // The confirmation dialog can only estimate discarded-row matches.
+        // Check actual candidates after identity assignment and before publishing.
+        if (targetSpreadsheetId && jobFileCount > 0 &&
+            !vaaHasEffectiveJobCsvMatchForUpdate() && !unmatchedJobAcknowledged) {
+            throw new Error("求人突合が0件のため、更新前に確認が必要です。");
+        }
+
         if (targetSpreadsheetId &&
             globalLastUpdateStrategy === "APPEND" &&
             globalIdentityStats.unidentifiable > 0) {
