@@ -201,13 +201,14 @@ test("REPLACE requires the destructive checkbox even when unmatched-job notice i
 
 test("no second unmatched-job confirm runs after UPDATE has opened report tab",()=>{
   const fnAt=html.indexOf("async function createGoogleSpreadsheet(");
-  const firstCheck=html.indexOf("jobFileCount > 0 &&",fnAt);
-  const tabAt=html.indexOf("const viewerTab =",firstCheck);
-  const block=html.slice(firstCheck,tabAt);
-  assert.match(block,/if \(targetSpreadsheetId\)/);
-  assert.match(block,/if \(!unmatchedJobAcknowledged\)/);
-  assert.match(block,/else \{\s*\/\/ Preserve existing CREATE behavior/);
-  assert.match(block,/window\.confirm\(/);
+  const tabAt=html.indexOf("const viewerTab =",fnAt);
+  const identities=html.indexOf("await vaaApplyApplicationIdentities(",tabAt);
+  const handoff=html.indexOf("fastViewerHandoffActive =\n",identities);
+  assert.ok(fnAt>=0 && tabAt>fnAt && identities>tabAt && handoff>identities);
+  const beforeTab=html.slice(fnAt,tabAt);
+  assert.match(beforeTab,/if \(!targetSpreadsheetId && jobFileCount > 0 && globalJoinCount === 0\) \{\s*const proceed = window\.confirm\(/);
+  assert.doesNotMatch(html.slice(tabAt,handoff),/window\.confirm\(/);
+  assert.match(html.slice(identities,handoff),/targetSpreadsheetId && jobFileCount > 0 &&\s*!vaaHasEffectiveJobCsvMatchForUpdate\(\) && !unmatchedJobAcknowledged/);
   const invoke=html.slice(
     html.indexOf("const confirmed = await vaaAwaitUpdateConfirmation(",tabAt),
     html.indexOf("const published =",tabAt)

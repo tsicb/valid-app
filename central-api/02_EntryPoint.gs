@@ -1001,6 +1001,9 @@ function doPost(e) {
         requestRecord.updateStats = vaaSummarizeUpdateStats_(
           appendWriteResult.plan.stats
         );
+        payload.datasets.processInfo = vaaAppendProcessInfo_(
+          payload.datasets, requestRecord.updateStats
+        );
         // CAS writes 99_内部状態 independently, so discard stale cache.
         requestStateContext.stateData = null;
 
@@ -2313,3 +2316,30 @@ function invalid_(code, message) {
 // Spreadsheet write
 // ============================================================
 
+
+// The merge has already committed. Use the same final rows on normal saves
+// and mirror-repair replays. Do not infer matches from the uploaded CSV.
+function vaaAppendProcessInfo_(datasets, stats) {
+  const input = datasets.processInfo;
+  if (!stats || stats.strategy !== 'APPEND') return input;
+  const apps = datasets.applicationData;
+  const flag = apps.headers.indexOf('求人データ突合フラグ');
+  const rows = [
+    ['保存後の応募数', apps.rows.length],
+    ['保存後の求人マスタ件数', datasets.jobAnalysisMaster.rows.length]
+  ];
+  if (flag >= 0) {
+    const matched = apps.rows.reduce((n, row) => n + (Number(row[flag]) === 1 ? 1 : 0), 0);
+    stats.finalMatchedApplications = matched;
+    rows.push(['保存後の求人突合済応募数', matched],
+      ['保存後の求人突合率（%）', apps.rows.length ? Number((100 * matched / apps.rows.length).toFixed(2)) : 0]);
+  }
+  rows.push(
+    ['今回の新規追加応募数', stats.addedApplications],
+    ['今回の対応状況更新応募数', stats.statusUpdatedApplications],
+    ['今回の求人情報補完応募数', stats.applicationsNewlyMatchedToJobCsv],
+    ['既存と重複して追加しなかった応募数', stats.skippedAsExisting],
+    ['以下は今回のCSV読込時の集計', '保存済みデータとの統合前']
+  );
+  return {headers: input.headers, rows: rows.concat(input.rows)};
+}

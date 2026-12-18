@@ -1,6 +1,11 @@
 # Current State
 
-Last updated: 2026-11-22
+Last updated: 2026-12-19
+
+## PR #61 検証ブランチのみ
+- 差分追加の完了画面に対応状況更新・求人情報補完の応募数を表示。93_処理情報では保存後の総数・突合数、今回の変更、統合前の読込値を区別する。追加・更新・補完は単純合計しない。
+- GASは統合済み応募の求人データ突合フラグから updateStats.finalMatchedApplications を応答に追加。旧応答では未提供の件数を表示しない。既存の帳票は次回の差分追加時に反映。
+- 本番未反映。隔離環境で新しいGASと画面の組み合わせを再検証してからリリースを判断する。
 
 This file documents the repository baseline and the latest production-release verification. Older development checkpoints below are historical snapshots and may contain descriptions such as "not deployed" that were true at that earlier date.
 
