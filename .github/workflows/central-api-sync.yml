@@ -25,10 +25,13 @@ jobs:
 
     steps:
       - name: Require explicit audit or sync confirmation
+        env:
+          RELEASE_CONFIRM: ${{ inputs.confirm }}
         shell: bash
         run: |
           set -euo pipefail
-          case "${{ inputs.confirm }}" in
+          test "$GITHUB_REF" = "refs/heads/release/limited-append-gas-v1"
+          case "$RELEASE_CONFIRM" in
             AUDIT|SYNC) ;;
             *) echo "Confirmation must be exactly AUDIT or SYNC" >&2; exit 1 ;;
           esac
@@ -214,19 +217,36 @@ jobs:
             exit 1
           fi
 
-      - name: Block SYNC if GAS has missing or unapproved source drift
-        if: ${{ inputs.confirm == 'SYNC' }}
+      - name: Verify the exact production baseline and tested limited APPEND release
         shell: bash
+        env:
+          RELEASE_CONFIRM: ${{ inputs.confirm }}
         run: |
           set -euo pipefail
-          if [ "${{ steps.gas_audit.outputs.new_count }}" != "0" ]; then
-            echo "SYNC blocked: GitHub contains scripts missing from production; review the source inventory." >&2
-            exit 1
-          fi
-          if [ "${{ steps.gas_audit.outputs.unexpected_change_count }}" != "0" ]; then
-            echo "SYNC blocked: source drift outside approved file25; run AUDIT and reconcile first." >&2
-            exit 1
-          fi
+          baseline=7d614c50475f4be95d191058f0e8a552321ed979
+          release=ed729e6069a1af982824d159e210300e76f5b795
+          git diff --exit-code --quiet "$release" HEAD -- central-api scripts/verify-central-api-sync.cjs
+          mkdir -p "$RUNNER_TEMP/vaa-original"
+          git archive "$baseline" central-api | tar -x -C "$RUNNER_TEMP/vaa-original"
+          node <<'NODE'
+          const {verifyPulledAgainstGit} = require('./scripts/verify-central-api-sync.cjs');
+          const live = '.gas-stage';
+          const old = process.env.RUNNER_TEMP + '/vaa-original/central-api';
+          const fs = require('node:fs');
+          if (fs.readdirSync(live,{withFileTypes:true}).some(x=>!x.isFile()))
+            throw Error('Unexpected nested GAS files');
+          const before = verifyPulledAgainstGit(old,live);
+          const after = verifyPulledAgainstGit('central-api',live);
+          const baseline = before.ok && before.expectedCount === 26 && after.expectedCount === 27 &&
+            after.missing.length === 1 && after.missing[0] === '26_Limited_Append' &&
+            after.extra.length === 0 && after.changed.slice().sort().join(',') ===
+              '02_EntryPoint,12_Append_DataStore,13_Append_Update_Guard';
+          const current = after.ok && after.expectedCount === 27;
+          const result = baseline ? 'BASELINE_VERIFIED_26' : current ? 'ALREADY_CURRENT_27' : 'BLOCKED';
+          console.log('APPEND_RELEASE_AUDIT: '+result);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\nAPPEND_RELEASE_AUDIT: '+result+'\n');
+          if (!baseline && !(current && process.env.RELEASE_CONFIRM === 'AUDIT')) process.exitCode=1;
+          NODE
 
       - name: Guard file 25 against unrecognized live source before SYNC
         if: ${{ inputs.confirm == 'SYNC' }}
